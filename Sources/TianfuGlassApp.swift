@@ -14,6 +14,7 @@ private struct TianfuGlassHomeView: View {
     // An example only: do not read or store the user's actual Cookie.
     private let cookieExample = "TGT=xxx; CNZZDATA1280142547=xxx; BA31C2997F81913F=xxx; UM_distinctid=xxx;"
     @State private var exampleCopied = false
+    @State private var showsCookieFormatter = false
 
     var body: some View {
         NavigationStack {
@@ -96,8 +97,6 @@ private struct TianfuGlassHomeView: View {
                     .padding(16)
                     .glassEffect(.regular, in: .rect(cornerRadius: 22))
 
-                    CookieFormatterCard()
-
                     Text("Cookie 是敏感凭据。请勿分享包含真实 Cookie 的快捷指令或截图。")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -109,6 +108,33 @@ private struct TianfuGlassHomeView: View {
             .background(Color(uiColor: .systemGroupedBackground))
             .navigationTitle("天府通 Glass")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showsCookieFormatter = true
+                    } label: {
+                        Label("解析 Cookie", systemImage: "text.badge.checkmark")
+                            .labelStyle(.iconOnly)
+                    }
+                }
+            }
+            .sheet(isPresented: $showsCookieFormatter) {
+                NavigationStack {
+                    ScrollView {
+                        CookieFormatterCard()
+                            .padding(20)
+                    }
+                    .background(Color(uiColor: .systemGroupedBackground))
+                    .navigationTitle("解析 Cookie")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("完成") { showsCookieFormatter = false }
+                        }
+                    }
+                }
+                .presentationDetents([.medium, .large])
+            }
         }
     }
 }

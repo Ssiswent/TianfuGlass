@@ -10,9 +10,6 @@ struct CookieFormatterCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 13) {
-            Label("解析 Cookie", systemImage: "text.badge.checkmark")
-                .font(.headline)
-
             Text("粘贴 Cookie 请求头，提取快捷指令所需字段。")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
