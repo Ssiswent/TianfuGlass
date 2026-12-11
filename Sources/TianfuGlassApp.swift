@@ -13,7 +13,6 @@ struct TianfuGlassApp: App {
 
 private struct TianfuGlassHomeView: View {
     private let cookieExample = "TGT=xxx; CNZZDATA1280142547=xxx; BA31C2997F81913F=xxx; UM_distinctid=xxx;"
-    @Environment(\.colorScheme) private var colorScheme
     @State private var exampleCopied = false
     @State private var setupExpanded = false
     @State private var exampleExpanded = false
@@ -22,24 +21,6 @@ private struct TianfuGlassHomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    HStack(alignment: .center, spacing: 12) {
-                        Image(systemName: "tram.fill")
-                            .font(.system(size: 24, weight: .semibold))
-                            .foregroundStyle(.primary)
-                            .frame(width: 56, height: 56)
-                            .glassEffect(.regular.tint(.teal.opacity(0.24)))
-
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("天府通乘车码")
-                                .font(.title2.weight(.semibold))
-                            Text("配置快捷指令后，即可直接显示乘车二维码。")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, 10)
-
                     CookieFormatterCard()
 
                     DisclosureGroup(isExpanded: $setupExpanded) {
@@ -58,7 +39,7 @@ private struct TianfuGlassHomeView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(16)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 22))
+                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 20))
 
                     DisclosureGroup(isExpanded: $exampleExpanded) {
                         VStack(alignment: .leading, spacing: 13) {
@@ -101,7 +82,7 @@ private struct TianfuGlassHomeView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(16)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 22))
+                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 20))
 
                     Text("Cookie 是敏感凭据。请勿分享包含真实 Cookie 的快捷指令或截图。")
                         .font(.footnote)
@@ -111,152 +92,187 @@ private struct TianfuGlassHomeView: View {
                 .padding(.top, 12)
                 .padding(.bottom, 28)
             }
-            .background {
-                LinearGradient(
-                    colors: [
-                        .teal.opacity(colorScheme == .dark ? 0.36 : 0.26),
-                        .blue.opacity(colorScheme == .dark ? 0.24 : 0.13),
-                        Color(uiColor: .systemBackground)
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-                .background(Color(uiColor: .systemBackground))
-                .ignoresSafeArea()
-            }
+            .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
             .navigationTitle("天府通 Glass")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarTitleDisplayMode(.large)
         }
     }
 }
 
 private struct CookieFormatterCard: View {
+    private enum Panel: String, Identifiable {
+        case editor, result
+
+        var id: Self { self }
+    }
+
     @State private var input = ""
     @State private var header: String?
     @State private var missing: [String] = []
     @State private var copied = false
-    @State private var resultExpanded = false
-    @FocusState private var editing: Bool
+    @State private var panel: Panel?
 
-    private func replaceInput(_ text: String) {
+    private func parse(_ text: String) {
         input = text
-        header = nil
-        missing = []
-        copied = false
-        resultExpanded = false
-    }
-
-    private func parse() {
-        let result = CookieHeaderFormatter.format(input)
+        let result = CookieHeaderFormatter.format(text)
         header = result.header
         missing = result.missing
         copied = false
-        resultExpanded = false
-        editing = false
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 13) {
-            Label("解析 Cookie", systemImage: "text.badge.checkmark")
+        VStack(alignment: .leading, spacing: 18) {
+            Label("Cookie 整理", systemImage: "key")
                 .font(.headline)
+                .foregroundStyle(.tint)
 
-            Text("粘贴 Cookie 请求头。解析在本机完成。")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(statusTitle)
+                    .font(.title2.weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
 
-            TextEditor(text: Binding(get: { input }, set: replaceInput))
-                .font(.system(.footnote, design: .monospaced))
+                Text(statusDetail)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+
+            GlassEffectContainer(spacing: 8) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { actions }
+                    VStack(alignment: .leading, spacing: 10) { actions }
+                }
+            }
+
+            if header != nil {
+                Button("查看整理结果") { panel = .result }
+                    .font(.subheadline)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(20)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 24))
+        .tint(.indigo)
+        .sheet(item: $panel) { selection in
+            switch selection {
+            case .editor:
+                CookieEditorSheet(text: input) { parse($0) }
+            case .result:
+                NavigationStack {
+                    ScrollView {
+                        Text(header ?? "")
+                            .font(.system(.body, design: .monospaced))
+                            .textSelection(.enabled)
+                            .privacySensitive()
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding()
+                    }
+                    .navigationTitle("整理结果")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("完成") { panel = nil }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var statusTitle: String {
+        if copied { return "已复制到剪贴板" }
+        if header != nil { return "Cookie 已整理" }
+        if !missing.isEmpty { return "请求头缺少字段" }
+        return "等待粘贴请求头"
+    }
+
+    private var statusDetail: String {
+        if header != nil { return "将整理后的文本粘贴到快捷指令的 Cookie 文本步骤。" }
+        if !missing.isEmpty { return missing.joined(separator: "、") }
+        return "在本机提取乘车快捷指令所需的 Cookie 字段。"
+    }
+
+    @ViewBuilder
+    private var actions: some View {
+        if let header {
+            Button {
+                UIPasteboard.general.setItems(
+                    [[UTType.utf8PlainText.identifier: header]],
+                    options: [.localOnly: true]
+                )
+                copied = true
+            } label: {
+                Label(copied ? "再次复制" : "复制 Cookie", systemImage: copied ? "checkmark" : "doc.on.doc")
+            }
+            .buttonStyle(.glassProminent)
+        } else {
+            PasteButton(payloadType: String.self) { items in
+                guard let text = items.first else { return }
+                parse(text)
+            }
+            .buttonStyle(.glass)
+            .accessibilityHint("粘贴剪贴板文本并立即整理")
+        }
+
+        Button {
+            panel = .editor
+        } label: {
+            Label(input.isEmpty ? "手动输入" : "编辑原文", systemImage: "pencil")
+        }
+        .buttonStyle(.glass)
+    }
+}
+
+private struct CookieEditorSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State var text: String
+    let onParse: (String) -> Void
+
+    var body: some View {
+        NavigationStack {
+            TextEditor(text: $text)
+                .font(.system(.body, design: .monospaced))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .scrollContentBackground(.hidden)
-                .frame(height: 110)
-                .padding(10)
+                .padding()
                 .overlay(alignment: .topLeading) {
-                    if input.isEmpty {
+                    if text.isEmpty {
                         Text("Cookie: TGT=…")
-                            .font(.system(.footnote, design: .monospaced))
+                            .font(.system(.body, design: .monospaced))
                             .foregroundStyle(.secondary)
-                            .padding(.horizontal, 15)
-                            .padding(.vertical, 18)
+                            .padding(.horizontal, 21)
+                            .padding(.vertical, 24)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                     }
                 }
+                .background(Color(uiColor: .systemBackground))
                 .accessibilityLabel("Cookie 请求头文本")
                 .privacySensitive()
-                .focused($editing)
-                .glassEffect(
-                    .regular.tint(.teal.opacity(editing ? 0.18 : 0)).interactive(),
-                    in: .rect(cornerRadius: 24)
-                )
-
-            GlassEffectContainer(spacing: 8) {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 10) { editorActions }
-                    VStack(alignment: .leading, spacing: 10) { editorActions }
+                .navigationTitle("编辑请求头")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("取消") { dismiss() }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("整理") {
+                            onParse(text)
+                            dismiss()
+                        }
+                        .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                    ToolbarItemGroup(placement: .bottomBar) {
+                        PasteButton(payloadType: String.self) { items in
+                            if let pasted = items.first { text = pasted }
+                        }
+                        Spacer()
+                        Button("清空", systemImage: "trash") { text = "" }
+                            .disabled(text.isEmpty)
+                    }
                 }
-            }
-
-            if let header {
-                Label("解析成功", systemImage: "checkmark.circle.fill")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.green)
-
-                Button {
-                    UIPasteboard.general.setItems(
-                        [[UTType.utf8PlainText.identifier: header]],
-                        options: [.localOnly: true]
-                    )
-                    copied = true
-                } label: {
-                    Label(copied ? "已复制" : "复制 Cookie", systemImage: copied ? "checkmark" : "doc.on.doc")
-                }
-                .buttonStyle(.glassProminent)
-                .tint(.teal)
-
-                DisclosureGroup("查看完整 Cookie", isExpanded: $resultExpanded) {
-                    Text(header)
-                        .font(.system(.footnote, design: .monospaced))
-                        .textSelection(.enabled)
-                        .privacySensitive()
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.top, 8)
-                }
-                .font(.subheadline)
-            } else if !missing.isEmpty {
-                Label("缺少有效字段", systemImage: "exclamationmark.circle")
-                    .font(.subheadline.weight(.semibold))
-                Text(missing.joined(separator: "、"))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    @ViewBuilder
-    private var editorActions: some View {
-        PasteButton(payloadType: String.self) { items in
-            guard let text = items.first else { return }
-            replaceInput(text)
-            parse()
-        }
-        .buttonStyle(.glassProminent)
-        .tint(.teal)
-        .accessibilityHint("粘贴剪贴板文本并立即解析")
-
-        if !input.isEmpty {
-            Button("解析文本", action: parse)
-                .buttonStyle(.glass)
-                .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-
-            Button {
-                replaceInput("")
-            } label: {
-                Label("清空", systemImage: "xmark")
-                    .labelStyle(.iconOnly)
-            }
-            .buttonStyle(.glass)
         }
     }
 }
