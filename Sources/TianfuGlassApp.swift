@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 @main
 struct TianfuGlassApp: App {
@@ -11,7 +12,6 @@ struct TianfuGlassApp: App {
 }
 
 private struct TianfuGlassHomeView: View {
-    // An example only: do not read or store the user's actual Cookie.
     private let cookieExample = "TGT=xxx; CNZZDATA1280142547=xxx; BA31C2997F81913F=xxx; UM_distinctid=xxx;"
     @State private var exampleCopied = false
 
@@ -48,6 +48,8 @@ private struct TianfuGlassHomeView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(16)
                     .glassEffect(.regular, in: .rect(cornerRadius: 22))
+
+                    CookieFormatterCard()
 
                     VStack(alignment: .leading, spacing: 13) {
                         HStack(spacing: 8) {
@@ -108,5 +110,78 @@ private struct TianfuGlassHomeView: View {
             .navigationTitle("天府通 Glass")
             .navigationBarTitleDisplayMode(.inline)
         }
+    }
+}
+
+private struct CookieFormatterCard: View {
+    @State private var input = ""
+    @State private var header: String?
+    @State private var missing: [String] = []
+    @State private var copied = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            Label("解析 Cookie", systemImage: "text.badge.checkmark")
+                .font(.headline)
+
+            Text("粘贴包含 Cookie 请求头的文本，然后复制结果到快捷指令。")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+
+            TextEditor(text: $input)
+                .font(.system(.footnote, design: .monospaced))
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .scrollContentBackground(.hidden)
+                .frame(height: 110)
+                .padding(6)
+                .background(.primary.opacity(0.05), in: .rect(cornerRadius: 12))
+                .accessibilityLabel("Cookie 请求头文本")
+                .privacySensitive()
+                .onChange(of: input) {
+                    header = nil
+                    missing = []
+                    copied = false
+                }
+
+            HStack {
+                Button("解析") {
+                    let result = CookieHeaderFormatter.format(input)
+                    header = result.header
+                    missing = result.missing
+                    copied = false
+                }
+                .buttonStyle(.glassProminent)
+                .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                Button("清空") { input = "" }
+                    .buttonStyle(.glass)
+                    .disabled(input.isEmpty)
+            }
+
+            if let header {
+                Text(header)
+                    .font(.system(.footnote, design: .monospaced))
+                    .privacySensitive()
+
+                Button {
+                    UIPasteboard.general.setItems(
+                        [[UTType.utf8PlainText.identifier: header]],
+                        options: [.localOnly: true]
+                    )
+                    copied = true
+                } label: {
+                    Label(copied ? "已复制" : "复制 Cookie", systemImage: copied ? "checkmark" : "doc.on.doc")
+                }
+                .buttonStyle(.glass)
+            } else if !missing.isEmpty {
+                Text("缺少有效的 Cookie 字段：\(missing.joined(separator: "、"))")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .glassEffect(.regular, in: .rect(cornerRadius: 22))
     }
 }
