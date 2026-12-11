@@ -13,6 +13,7 @@ struct TianfuGlassApp: App {
 
 private struct TianfuGlassHomeView: View {
     private let cookieExample = "TGT=xxx; CNZZDATA1280142547=xxx; BA31C2997F81913F=xxx; UM_distinctid=xxx;"
+    @Environment(\.colorScheme) private var colorScheme
     @State private var exampleCopied = false
     @State private var setupExpanded = false
     @State private var exampleExpanded = false
@@ -20,22 +21,24 @@ private struct TianfuGlassHomeView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 20) {
                     HStack(alignment: .center, spacing: 12) {
                         Image(systemName: "tram.fill")
-                            .font(.system(size: 26, weight: .semibold))
+                            .font(.system(size: 24, weight: .semibold))
                             .foregroundStyle(.primary)
+                            .frame(width: 56, height: 56)
+                            .glassEffect(.regular.tint(.teal.opacity(0.24)))
 
                         VStack(alignment: .leading, spacing: 4) {
                             Text("天府通乘车码")
-                                .font(.title3.bold())
+                                .font(.title2.weight(.semibold))
                             Text("配置快捷指令后，即可直接显示乘车二维码。")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, 4)
+                    .padding(.vertical, 10)
 
                     CookieFormatterCard()
 
@@ -85,10 +88,6 @@ private struct TianfuGlassHomeView: View {
                                 .textSelection(.enabled)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(12)
-                                .background(
-                                    Color.primary.opacity(0.05),
-                                    in: RoundedRectangle(cornerRadius: 12)
-                                )
 
                             Text("复制的格式为单行文本；请粘贴到快捷指令原有的 Cookie 文本位置。")
                                 .font(.caption)
@@ -112,7 +111,19 @@ private struct TianfuGlassHomeView: View {
                 .padding(.top, 12)
                 .padding(.bottom, 28)
             }
-            .background(Color(uiColor: .systemGroupedBackground))
+            .background {
+                LinearGradient(
+                    colors: [
+                        .teal.opacity(colorScheme == .dark ? 0.36 : 0.26),
+                        .blue.opacity(colorScheme == .dark ? 0.24 : 0.13),
+                        Color(uiColor: .systemBackground)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                .background(Color(uiColor: .systemBackground))
+                .ignoresSafeArea()
+            }
             .navigationTitle("天府通 Glass")
             .navigationBarTitleDisplayMode(.inline)
         }
@@ -153,29 +164,20 @@ private struct CookieFormatterCard: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 
-            PasteButton(payloadType: String.self) { items in
-                guard let text = items.first else { return }
-                replaceInput(text)
-                parse()
-            }
-            .buttonStyle(.glassProminent)
-            .accessibilityHint("粘贴剪贴板文本并立即解析")
-
             TextEditor(text: Binding(get: { input }, set: replaceInput))
                 .font(.system(.footnote, design: .monospaced))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .scrollContentBackground(.hidden)
                 .frame(height: 110)
-                .padding(6)
-                .background(.primary.opacity(0.05), in: .rect(cornerRadius: 12))
+                .padding(10)
                 .overlay(alignment: .topLeading) {
                     if input.isEmpty {
                         Text("Cookie: TGT=…")
                             .font(.system(.footnote, design: .monospaced))
                             .foregroundStyle(.secondary)
-                            .padding(.horizontal, 11)
-                            .padding(.vertical, 14)
+                            .padding(.horizontal, 15)
+                            .padding(.vertical, 18)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                     }
@@ -183,15 +185,16 @@ private struct CookieFormatterCard: View {
                 .accessibilityLabel("Cookie 请求头文本")
                 .privacySensitive()
                 .focused($editing)
+                .glassEffect(
+                    .regular.tint(.teal.opacity(editing ? 0.18 : 0)).interactive(),
+                    in: .rect(cornerRadius: 24)
+                )
 
-            HStack {
-                Button("解析文本", action: parse)
-                    .buttonStyle(.glass)
-                    .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-
-                Button("清空") { replaceInput("") }
-                    .buttonStyle(.glass)
-                    .disabled(input.isEmpty)
+            GlassEffectContainer(spacing: 8) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { editorActions }
+                    VStack(alignment: .leading, spacing: 10) { editorActions }
+                }
             }
 
             if let header {
@@ -209,6 +212,7 @@ private struct CookieFormatterCard: View {
                     Label(copied ? "已复制" : "复制 Cookie", systemImage: copied ? "checkmark" : "doc.on.doc")
                 }
                 .buttonStyle(.glassProminent)
+                .tint(.teal)
 
                 DisclosureGroup("查看完整 Cookie", isExpanded: $resultExpanded) {
                     Text(header)
@@ -228,7 +232,31 @@ private struct CookieFormatterCard: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .glassEffect(.regular, in: .rect(cornerRadius: 22))
+    }
+
+    @ViewBuilder
+    private var editorActions: some View {
+        PasteButton(payloadType: String.self) { items in
+            guard let text = items.first else { return }
+            replaceInput(text)
+            parse()
+        }
+        .buttonStyle(.glassProminent)
+        .tint(.teal)
+        .accessibilityHint("粘贴剪贴板文本并立即解析")
+
+        if !input.isEmpty {
+            Button("解析文本", action: parse)
+                .buttonStyle(.glass)
+                .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+            Button {
+                replaceInput("")
+            } label: {
+                Label("清空", systemImage: "xmark")
+                    .labelStyle(.iconOnly)
+            }
+            .buttonStyle(.glass)
+        }
     }
 }
